@@ -1,0 +1,45 @@
+export const MOCK_USERS = [
+    { id: 1, name: 'Alice Johnson', role: 'client', status: 'active' },
+    { id: 2, name: 'Bob Smith', role: 'agent', status: 'active' },
+    { id: 3, name: 'Charlie Brown', role: 'client', status: 'blocked' },
+    { id: 4, name: 'Diana Prince', role: 'admin', status: 'active' },
+    { id: 5, name: 'Evan Wright', role: 'client', status: 'active' },
+    { id: 6, name: 'Frank Castle', role: 'agent', status: 'blocked' },
+    { id: 7, name: 'Grace Hopper', role: 'client', status: 'active' },
+    { id: 8, name: 'Hank Pym', role: 'agent', status: 'active' },
+    { id: 9, name: 'Ivy Poison', role: 'client', status: 'active' },
+    { id: 10, name: 'Jack Reacher', role: 'agent', status: 'blocked' },
+    { id: 11, name: 'Kevin Hart', role: 'client', status: 'active' },
+    { id: 12, name: 'Luna Lovegood', role: 'client', status: 'blocked' },
+];
+
+export const MOCK_BUILDERS = [
+    { id: 101, company_name: 'Skyline construct', kyc_status: 'approved', status: 'active' },
+    { id: 102, company_name: 'Urban Homes', kyc_status: 'pending', status: 'active' },
+    { id: 103, company_name: 'Legacy Builders', kyc_status: 'rejected', status: 'suspended' },
+    { id: 104, company_name: 'Modern Living', kyc_status: 'approved', status: 'active' },
+    { id: 105, company_name: 'Future Aesthetix', kyc_status: 'pending', status: 'active' },
+    { id: 106, company_name: 'Green Earth Infra', kyc_status: 'approved', status: 'suspended' },
+    { id: 107, company_name: 'Blue Ocean Realty', kyc_status: 'approved', status: 'active' },
+    { id: 108, company_name: 'High Rise Towers', kyc_status: 'pending', status: 'active' },
+    { id: 109, company_name: 'Brick & Mortar', kyc_status: 'rejected', status: 'inactive' },
+    { id: 110, company_name: 'Glass City', kyc_status: 'approved', status: 'active' },
+];
+
+export const MOCK_PROPERTIES = [
+    { id: 201, title: 'Sunny Apartment', status: 'pending' },
+    { id: 202, title: 'Downtown Loft', status: 'approved' },
+    { id: 203, title: 'Suburban House', status: 'rejected' },
+    { id: 204, title: 'Beach Villa', status: 'approved' },
+    { id: 205, title: 'Mountain Cabin', status: 'blocked' },
+    { id: 206, title: 'Lakeview Penthouse', status: 'pending' },
+    { id: 207, title: 'City Center Condo', status: 'approved' },
+    { id: 208, title: 'Forest Cottage', status: 'pending' },
+    { id: 209, title: 'Desert Oasis', status: 'approved' },
+    { id: 210, title: 'Industrial Warehouse', status: 'blocked' },
+    { id: 211, title: 'Seaside Manor', status: 'pending' },
+    { id: 212, title: 'Hilltop Mansion', status: 'rejected' },
+    { id: 213, title: 'Small Studio', status: 'approved' },
+    { id: 214, title: 'Retail Space 45', status: 'pending' },
+    { id: 215, title: 'Office Complex A', status: 'blocked' },
+];
