@@ -1,5 +1,6 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import AdminButton from '../components/AdminButton';
 import StatusBadge from '../components/StatusBadge';
 import { colors } from '../constants/colors';
@@ -10,6 +11,7 @@ const PropertiesScreen = () => {
   const [loading, setLoading] = useState(true);
   const [selectedFilter, setSelectedFilter] = useState('all'); // 'all', 'pending', 'approved', 'blocked'
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedIds, setSelectedIds] = useState([]);
 
   useEffect(() => {
     if (properties.length === 0) {
@@ -50,38 +52,119 @@ const PropertiesScreen = () => {
     }
   };
 
+  const toggleSelection = (id) => {
+    setSelectedIds(prev =>
+      prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
+    );
+  };
+
+  const handleBatchAction = (action) => {
+    // action: 'approve', 'reject', 'block', 'unblock'
+    // Map action to status
+    let newStatus = '';
+    let validPreviousStatuses = [];
+
+    switch (action) {
+      case 'approve':
+        newStatus = 'approved';
+        validPreviousStatuses = ['pending', 'blocked', 'rejected'];
+        break;
+      case 'reject':
+        newStatus = 'rejected';
+        validPreviousStatuses = ['pending'];
+        break;
+      case 'block':
+        newStatus = 'blocked';
+        validPreviousStatuses = ['approved'];
+        break;
+      default: return;
+    }
+
+    const targets = properties.filter(p => selectedIds.includes(p.id));
+    const propsToUpdate = targets.filter(p => validPreviousStatuses.includes(p.status));
+
+    if (propsToUpdate.length === 0) {
+      Alert.alert('Info', `No properties eligible to be ${action}ed.`);
+      return;
+    }
+
+    const performBatchUpdate = async () => {
+      // Optimistic Update
+      setProperties(prev => prev.map(p => selectedIds.includes(p.id) && validPreviousStatuses.includes(p.status) ? { ...p, status: newStatus } : p));
+      setSelectedIds([]);
+
+      try {
+        await Promise.all(propsToUpdate.map(p => propertyService.updatePropertyStatus(p.id, newStatus)));
+      } catch (error) {
+        Alert.alert('Error', 'Failed to update some properties');
+        fetchProperties();
+      }
+    };
+
+    if (Platform.OS === 'web') {
+      if (window.confirm(`Confirm ${action} ${propsToUpdate.length} selected properties?`)) {
+        performBatchUpdate();
+      }
+    } else {
+      Alert.alert(
+        `Confirm Batch ${action.charAt(0).toUpperCase() + action.slice(1)}`,
+        `Are you sure you want to ${action} ${propsToUpdate.length} properties?`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Yes', onPress: performBatchUpdate }
+        ]
+      );
+    }
+  };
+
   const filteredProperties = properties.filter(p => {
     const matchesFilter = selectedFilter === 'all' ? true : p.status === selectedFilter;
     const matchesSearch = (p.title || '').toLowerCase().includes((searchQuery || '').toLowerCase());
     return matchesFilter && matchesSearch;
   });
 
-  const renderItem = ({ item }) => (
-    <View style={styles.card}>
-      <View style={styles.row}>
-        <Text style={styles.title}>{item.title}</Text>
-        <StatusBadge status={item.status} />
+  const renderItem = ({ item }) => {
+    const isSelected = selectedIds.includes(item.id);
+    return (
+      <View style={[styles.card, isSelected && styles.selectedCard]}>
+        <View style={styles.cardContent}>
+          {/* Checkbox */}
+          <Pressable onPress={() => toggleSelection(item.id)} style={styles.checkboxContainer}>
+            <Ionicons
+              name={isSelected ? "checkbox" : "square-outline"}
+              size={24}
+              color={isSelected ? colors.primary : colors.textSecondary}
+            />
+          </Pressable>
+
+          <View style={styles.infoContainer}>
+            <View style={styles.row}>
+              <Text style={styles.title}>{item.title}</Text>
+              <StatusBadge status={item.status} />
+            </View>
+
+            <View style={styles.actions}>
+              {item.status === 'pending' && (
+                <>
+                  <AdminButton title="Approve" type="success" onPress={() => handleStatus(item.id, 'approved')} style={styles.btn} />
+                  <View style={{ width: 10 }} />
+                  <AdminButton title="Reject" type="danger" onPress={() => handleStatus(item.id, 'rejected')} style={styles.btn} />
+                </>
+              )}
+
+              {item.status === 'approved' && (
+                <AdminButton title="Block Listing" type="danger" onPress={() => handleStatus(item.id, 'blocked')} style={styles.btn} />
+              )}
+
+              {item.status === 'blocked' && (
+                <AdminButton title="Unblock" type="warning" onPress={() => handleStatus(item.id, 'approved')} style={styles.btn} />
+              )}
+            </View>
+          </View>
+        </View>
       </View>
-
-      <View style={styles.actions}>
-        {item.status === 'pending' && (
-          <>
-            <AdminButton title="Approve" type="success" onPress={() => handleStatus(item.id, 'approved')} style={styles.btn} />
-            <View style={{ width: 10 }} />
-            <AdminButton title="Reject" type="danger" onPress={() => handleStatus(item.id, 'rejected')} style={styles.btn} />
-          </>
-        )}
-
-        {item.status === 'approved' && (
-          <AdminButton title="Block Listing" type="danger" onPress={() => handleStatus(item.id, 'blocked')} style={styles.btn} />
-        )}
-
-        {item.status === 'blocked' && (
-          <AdminButton title="Unblock" type="warning" onPress={() => handleStatus(item.id, 'approved')} style={styles.btn} />
-        )}
-      </View>
-    </View>
-  );
+    );
+  };
 
   if (loading) return <View style={styles.centered}><ActivityIndicator size="large" color={colors.primary} /></View>;
 
@@ -111,8 +194,27 @@ const PropertiesScreen = () => {
         data={filteredProperties}
         renderItem={renderItem}
         keyExtractor={item => item.id.toString()}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[
+          styles.list,
+          selectedIds.length > 0 && { paddingBottom: 100 }
+        ]}
       />
+
+      {/* Batch Action Bar */}
+      {selectedIds.length > 0 && (
+        <View style={styles.batchBar}>
+          <Text style={styles.batchText}>{selectedIds.length} Selected</Text>
+          <View style={styles.batchActions}>
+            {/* Dynamically show buttons based on potential actions? Or just show all? */}
+            {/* Showing commonly used ones */}
+            <AdminButton title="Approve" type="success" onPress={() => handleBatchAction('approve')} style={styles.batchBtn} />
+            <View style={{ width: 8 }} />
+            <AdminButton title="Reject" type="danger" onPress={() => handleBatchAction('reject')} style={styles.batchBtn} />
+            <View style={{ width: 8 }} />
+            <AdminButton title="Block" type="warning" onPress={() => handleBatchAction('block')} style={styles.batchBtn} />
+          </View>
+        </View>
+      )}
     </View>
   );
 };
@@ -123,12 +225,25 @@ const styles = StyleSheet.create({
   list: { padding: 20 },
   card: {
     backgroundColor: colors.white,
-    padding: 16,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.border,
     marginBottom: 12,
+    overflow: 'hidden',
   },
+  selectedCard: {
+    borderColor: colors.primary,
+    backgroundColor: '#F0F9FF',
+  },
+  cardContent: { flexDirection: 'row' },
+  checkboxContainer: {
+    padding: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRightWidth: 1,
+    borderRightColor: colors.surface,
+  },
+  infoContainer: { flex: 1, padding: 16 },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -166,6 +281,35 @@ const styles = StyleSheet.create({
   inactiveFilter: {
     opacity: 0.6,
     backgroundColor: colors.secondary,
+  },
+  batchBar: {
+    position: 'absolute',
+    bottom: 20,
+    left: 10,
+    right: 10,
+    backgroundColor: colors.text,
+    borderRadius: 12,
+    padding: 12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    elevation: 5,
+  },
+  batchText: {
+    color: colors.white,
+    fontWeight: 'bold',
+    fontSize: 14,
+    marginRight: 10,
+  },
+  batchActions: {
+    flexDirection: 'row',
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  batchBtn: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    minWidth: 60,
   }
 });
 

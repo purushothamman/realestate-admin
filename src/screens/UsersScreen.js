@@ -1,5 +1,6 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import AdminButton from '../components/AdminButton';
 import StatusBadge from '../components/StatusBadge';
 import { colors } from '../constants/colors';
@@ -10,6 +11,7 @@ const UsersScreen = () => {
   const [loading, setLoading] = useState(true);
   const [selectedRole, setSelectedRole] = useState('all'); // 'all', 'client', 'agent'
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedIds, setSelectedIds] = useState([]);
 
   useEffect(() => {
     if (users.length === 0) {
@@ -63,32 +65,98 @@ const UsersScreen = () => {
     }
   };
 
+  const toggleSelection = (id) => {
+    setSelectedIds(prev =>
+      prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
+    );
+  };
+
+  const handleBatchAction = (action) => {
+    // action: 'block' or 'unblock'
+    const newStatus = action === 'block' ? 'blocked' : 'active';
+    const targets = users.filter(u => selectedIds.includes(u.id));
+
+    // Filter out users who don't need update (e.g. blocking an already blocked user)
+    const usersToUpdate = targets.filter(u => u.status !== newStatus);
+
+    if (usersToUpdate.length === 0) {
+      Alert.alert('Info', 'No eligible users selected for this action.');
+      return;
+    }
+
+    const performBatchUpdate = async () => {
+      // Optimistic Update
+      setUsers(prev => prev.map(u => selectedIds.includes(u.id) ? { ...u, status: newStatus } : u));
+      setSelectedIds([]); // Clear selection
+
+      try {
+        await Promise.all(usersToUpdate.map(u => userService.updateUserStatus(u.id, newStatus)));
+      } catch (error) {
+        Alert.alert('Error', 'Failed to update some users');
+        fetchUsers(); // Revert by refetching
+      }
+    };
+
+    if (Platform.OS === 'web') {
+      if (window.confirm(`Confirm ${action} ${usersToUpdate.length} selected users?`)) {
+        performBatchUpdate();
+      }
+    } else {
+      Alert.alert(
+        `Confirm Batch ${action.charAt(0).toUpperCase() + action.slice(1)}`,
+        `Are you sure you want to ${action} ${usersToUpdate.length} users?`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Yes', style: action === 'block' ? 'destructive' : 'default', onPress: performBatchUpdate }
+        ]
+      );
+    }
+  };
+
   const filteredList = users.filter(user => {
     const matchesRole = selectedRole === 'all' ? true : user.role === selectedRole;
     const matchesSearch = (user.name || '').toLowerCase().includes((searchQuery || '').toLowerCase());
     return matchesRole && matchesSearch;
   });
 
-  const renderItem = ({ item }) => (
-    <View style={styles.card}>
-      <View style={styles.infoRow}>
-        <View>
-          <Text style={styles.name}>{item.name}</Text>
-          <Text style={styles.role}>{item.role.toUpperCase()}</Text>
-        </View>
-        <StatusBadge status={item.status} />
-      </View>
+  const renderItem = ({ item }) => {
+    const isSelected = selectedIds.includes(item.id);
+    return (
+      <View style={[styles.card, isSelected && styles.selectedCard]}>
+        <View style={styles.cardContent}>
+          {/* Checkbox Area */}
+          <Pressable onPress={() => toggleSelection(item.id)} style={styles.checkboxContainer}>
+            <Ionicons
+              name={isSelected ? "checkbox" : "square-outline"}
+              size={24}
+              color={isSelected ? colors.primary : colors.textSecondary}
+            />
+          </Pressable>
 
-      <View style={styles.actions}>
-        <AdminButton
-          title={item.status === 'active' ? 'Block User' : 'Unblock User'}
-          type={item.status === 'active' ? 'danger' : 'success'}
-          onPress={() => handleToggleStatus(item.id, item.status)}
-          style={styles.actionButton}
-        />
+          {/* Info Area */}
+          <View style={styles.infoContainer}>
+            <View style={styles.infoRow}>
+              <View>
+                <Text style={styles.name}>{item.name}</Text>
+                <Text style={styles.role}>{item.role.toUpperCase()}</Text>
+              </View>
+              <StatusBadge status={item.status} />
+            </View>
+
+            {/* Individual Action (Optional: can hide if selection active, but keeping for now) */}
+            <View style={styles.actions}>
+              <AdminButton
+                title={item.status === 'active' ? 'Block' : 'Unblock'}
+                type={item.status === 'active' ? 'danger' : 'success'}
+                onPress={() => handleToggleStatus(item.id, item.status)}
+                style={styles.actionButton}
+              />
+            </View>
+          </View>
+        </View>
       </View>
-    </View>
-  );
+    );
+  };
 
   if (loading) {
     return <View style={styles.centered}><ActivityIndicator size="large" color={colors.primary} /></View>;
@@ -120,9 +188,32 @@ const UsersScreen = () => {
         data={filteredList}
         renderItem={renderItem}
         keyExtractor={item => item.id.toString()}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[
+          styles.list,
+          selectedIds.length > 0 && { paddingBottom: 100 } // Add padding for floating bar
+        ]}
         keyboardShouldPersistTaps="handled"
       />
+
+      {/* Batch Action Bar */}
+      {selectedIds.length > 0 && (
+        <View style={styles.batchBar}>
+          <Text style={styles.batchText}>{selectedIds.length} Selected</Text>
+          <View style={styles.batchActions}>
+            <AdminButton
+              title="Block Selected"
+              type="danger"
+              onPress={() => handleBatchAction('block')}
+            />
+            <View style={{ width: 10 }} />
+            <AdminButton
+              title="Unblock Selected"
+              type="success"
+              onPress={() => handleBatchAction('unblock')}
+            />
+          </View>
+        </View>
+      )}
     </View>
   );
 };
@@ -142,11 +233,29 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: colors.white,
-    padding: 16,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.border,
     marginBottom: 12,
+    overflow: 'hidden',
+  },
+  selectedCard: {
+    borderColor: colors.primary,
+    backgroundColor: '#F0F9FF',
+  },
+  cardContent: {
+    flexDirection: 'row',
+  },
+  checkboxContainer: {
+    padding: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRightWidth: 1,
+    borderRightColor: colors.surface,
+  },
+  infoContainer: {
+    flex: 1,
+    padding: 16,
   },
   infoRow: {
     flexDirection: 'row',
@@ -172,9 +281,9 @@ const styles = StyleSheet.create({
     paddingTop: 12,
   },
   actionButton: {
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    minWidth: 80,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    minWidth: 70,
   },
   headerContainer: {
     padding: 16,
@@ -204,6 +313,31 @@ const styles = StyleSheet.create({
   inactiveFilter: {
     opacity: 0.6,
     backgroundColor: colors.secondary,
+  },
+  batchBar: {
+    position: 'absolute',
+    bottom: 20,
+    left: 20,
+    right: 20,
+    backgroundColor: colors.text, // Dark background
+    borderRadius: 12,
+    padding: 16,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    elevation: 5,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 3.84,
+  },
+  batchText: {
+    color: colors.white,
+    fontWeight: 'bold',
+    fontSize: 16,
+  },
+  batchActions: {
+    flexDirection: 'row',
   }
 });
 
