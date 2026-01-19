@@ -1,64 +1,93 @@
-import { MOCK_BUILDERS, MOCK_PROPERTIES, MOCK_USERS } from '../mock/data';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import axios from 'axios';
 
-// In-memory data store to persist changes during the session
-let users = [...MOCK_USERS];
-let builders = [...MOCK_BUILDERS];
-let properties = [...MOCK_PROPERTIES];
+// Create axios instance with base URL
+const apiClient = axios.create({
+    baseURL: 'http://localhost:5000/api',
+    timeout: 10000,
+    headers: {
+        'Content-Type': 'application/json',
+    },
+});
 
-// Helper to simulate API delay
-const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+// Request interceptor to add token to headers
+apiClient.interceptors.request.use(
+    async (config) => {
+        const token = await AsyncStorage.getItem('token');
+        if (token) {
+            config.headers.Authorization = `Bearer ${token}`;
+        }
+        return config;
+    },
+    (error) => {
+        return Promise.reject(error);
+    }
+);
+
+// Response interceptor for error handling
+apiClient.interceptors.response.use(
+    (response) => response,
+    async (error) => {
+        if (error.response?.status === 401) {
+            // Token expired or invalid, clear storage
+            await AsyncStorage.removeItem('token');
+            await AsyncStorage.removeItem('userRole');
+        }
+        return Promise.reject(error);
+    }
+);
 
 export const authService = {
     login: async (email, password) => {
-        await delay(500);
-        return { token: 'mock-token' };
+        const response = await apiClient.post('/auth/login', { email, password });
+        // Store token and role
+        if (response.data.token) {
+            await AsyncStorage.setItem('token', response.data.token);
+            await AsyncStorage.setItem('userRole', response.data.role);
+        }
+        return response.data;
+    },
+    logout: async () => {
+        await AsyncStorage.removeItem('token');
+        await AsyncStorage.removeItem('userRole');
     }
 };
 
 export const userService = {
     getUsers: async () => {
-        await delay(500);
-        return { data: [...users], status: 200 };
+        const response = await apiClient.get('/users');
+        return { data: response.data, status: response.status };
     },
     updateUserStatus: async (id, status) => {
-        await delay(500);
-        users = users.map(u => u.id === id ? { ...u, status } : u);
-        return { data: { success: true }, status: 200 };
+        const response = await apiClient.patch(`/users/${id}/status`, { status });
+        return { data: response.data, status: response.status };
     },
 };
 
 export const builderService = {
     getBuilders: async () => {
-        await delay(500);
-        return { data: [...builders], status: 200 };
+        const response = await apiClient.get('/builders');
+        return { data: response.data, status: response.status };
     },
     updateBuilderStatus: async (id, status) => {
-        await delay(500);
-        builders = builders.map(b => b.id === id ? { ...b, status } : b);
-        return { data: { success: true }, status: 200 };
+        const response = await apiClient.patch(`/builders/${id}/status`, { status });
+        return { data: response.data, status: response.status };
     },
     updateKycStatus: async (id, kyc_status) => {
-        await delay(500);
-        // Also update status logic if needed, mirroring screen logic
-        const newStatus = kyc_status === 'approved' ? 'active' : 'inactive';
-        builders = builders.map(b => b.id === id ? { ...b, kyc_status, status: newStatus } : b);
-        return { data: { success: true }, status: 200 };
+        const response = await apiClient.patch(`/builders/${id}/kyc`, { kyc_status });
+        return { data: response.data, status: response.status };
     },
 };
 
 export const propertyService = {
     getProperties: async () => {
-        await delay(500);
-        return { data: [...properties], status: 200 };
+        const response = await apiClient.get('/properties');
+        return { data: response.data, status: response.status };
     },
     updatePropertyStatus: async (id, status) => {
-        await delay(500);
-        properties = properties.map(p => p.id === id ? { ...p, status } : p);
-        return { data: { success: true }, status: 200 };
+        const response = await apiClient.patch(`/properties/${id}/status`, { status });
+        return { data: response.data, status: response.status };
     },
 };
 
-// Export a dummy object for compatibility if anything imports apiClient directly
-export default {
-    interceptors: { request: { use: () => { } }, response: { use: () => { } } }
-};
+export default apiClient;
