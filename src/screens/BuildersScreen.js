@@ -152,7 +152,7 @@ const BuildersScreen = () => {
 
   const filteredBuilders = builders.filter(b => {
     const matchesFilter = selectedFilter === 'all' ? true : b.kyc_status === selectedFilter;
-    const matchesSearch = (b.company_name || '').toLowerCase().includes((searchQuery || '').toLowerCase());
+    const matchesSearch = (b.name || '').toLowerCase().includes((searchQuery || '').toLowerCase());
     return matchesFilter && matchesSearch;
   });
 
@@ -172,7 +172,10 @@ const BuildersScreen = () => {
 
           <View style={styles.infoContainer}>
             <View style={styles.headerRow}>
-              <Text style={styles.company}>{item.company_name}</Text>
+              <View>
+                <Text style={styles.company}>{item.name}</Text>
+                <Text style={styles.email}>{item.email}</Text>
+              </View>
               <StatusBadge status={item.status} />
             </View>
 
@@ -208,7 +211,7 @@ const BuildersScreen = () => {
       <View style={styles.headerContainer}>
         <TextInput
           style={styles.searchInput}
-          placeholder="Search by company..."
+          placeholder="Search by name..."
           value={searchQuery}
           onChangeText={setSearchQuery}
         />

@@ -6,12 +6,6 @@ exports.register = async (req, res) => {
     try {
         const { name, email, phone, password, role } = req.body;
 
-        const allowedRoles = ["user", "builder", "agent", "admin"];
-
-        if (!allowedRoles.includes(role)) {
-            return res.status(400).json({ message: "Invalid role selected" })
-        }
-
         const [existing] = await pool.query(
             "SELECT id FROM users WHERE email = ?",
             [email]
@@ -53,21 +47,21 @@ exports.login = async (req, res) => {
         if (users.length === 0) {
             return res.status(400).json({ message: "Invalid" })
         }
-        const user = users[0]
+        const user = users[0];
 
-        // Check if user is admin (admin panel restriction)
-        if (user.role !== 'admin') {
-            return res.status(403).json({ message: "Access denied. Admin only." })
-        }
-
-        if (user.is_blocked === true || user.is_blocked === 1)
-            return res.status(403).json({ message: "Account blocked" })
-
-        const valid = await bcrypt.compare(password, user.password)
+        const valid = await bcrypt.compare(password, user.password);
         if (!valid) {
-
-            return res.status(400).json({ message: "Invalid credentials" })
+            return res.status(400).json({ message: "Invalid credentials" });
         }
+
+        if (user.is_blocked === true || user.is_blocked === 1) {
+            return res.status(403).json({ message: "Account blocked , Connect with developer" });
+        }
+
+        if (user.role !== "admin") {
+            return res.status(403).json({ message: "Access denied. Admin only." });
+        }
+
 
         const token = jwt.sign(
             { id: user.id, role: user.role },

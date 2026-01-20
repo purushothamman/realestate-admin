@@ -138,9 +138,18 @@ const PropertiesScreen = () => {
           </Pressable>
 
           <View style={styles.infoContainer}>
-            <View style={styles.row}>
+            <View style={styles.headerRow}>
               <Text style={styles.title}>{item.title}</Text>
               <StatusBadge status={item.status} />
+            </View>
+
+            <View style={styles.detailsRow}>
+              <Text style={styles.price}>
+                <Ionicons name="cash-outline" size={14} color={colors.primary} /> ₹{Number(item.price).toLocaleString()}
+              </Text>
+              <Text style={styles.location}>
+                <Ionicons name="location-outline" size={14} color={colors.textSecondary} /> {item.location}
+              </Text>
             </View>
 
             <View style={styles.actions}>
@@ -244,13 +253,27 @@ const styles = StyleSheet.create({
     borderRightColor: colors.surface,
   },
   infoContainer: { flex: 1, padding: 16 },
-  row: {
+  headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: 8,
+  },
+  title: { fontSize: 18, fontWeight: 'bold', color: colors.text },
+  detailsRow: {
+    flexDirection: 'row',
+    gap: 16,
     marginBottom: 12,
   },
-  title: { fontSize: 16, fontWeight: 'bold', color: colors.text },
+  price: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.primary,
+  },
+  location: {
+    fontSize: 14,
+    color: colors.textSecondary,
+  },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 8 },
   btn: { paddingVertical: 6, paddingHorizontal: 12, minWidth: 'auto' },
   headerContainer: {

@@ -15,7 +15,10 @@ apiClient.interceptors.request.use(
     async (config) => {
         const token = await AsyncStorage.getItem('token');
         if (token) {
+            console.log("Found token, attaching to request header");
             config.headers.Authorization = `Bearer ${token}`;
+        } else {
+            console.log("No token found in storage");
         }
         return config;
     },
@@ -42,6 +45,7 @@ export const authService = {
         const response = await apiClient.post('/auth/login', { email, password });
         // Store token and role
         if (response.data.token) {
+            console.log("Login successful, storing token:", response.data.token);
             await AsyncStorage.setItem('token', response.data.token);
             await AsyncStorage.setItem('userRole', response.data.role);
         }
@@ -58,8 +62,8 @@ export const userService = {
         const response = await apiClient.get('/users');
         return { data: response.data, status: response.status };
     },
-    updateUserStatus: async (id, status) => {
-        const response = await apiClient.patch(`/users/${id}/status`, { status });
+    updateUserBlockStatus: async (id, is_blocked) => {
+        const response = await apiClient.patch(`/users/${id}/block`, { is_blocked });
         return { data: response.data, status: response.status };
     },
 };
@@ -81,7 +85,7 @@ export const builderService = {
 
 export const propertyService = {
     getProperties: async () => {
-        const response = await apiClient.get('/properties');
+        const response = await apiClient.get('/properties/admin/all');
         return { data: response.data, status: response.status };
     },
     updatePropertyStatus: async (id, status) => {

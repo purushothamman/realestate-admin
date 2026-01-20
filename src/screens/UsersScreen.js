@@ -6,25 +6,23 @@ import StatusBadge from '../components/StatusBadge';
 import { colors } from '../constants/colors';
 import { userService } from '../services/api';
 
+
 const UsersScreen = () => {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [selectedRole, setSelectedRole] = useState('all'); // 'all', 'client', 'agent'
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedIds, setSelectedIds] = useState([]);
+  const [roleFilter, setRoleFilter] = useState('all'); // 'all', 'user', 'agent'
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all', 'active', 'blocked'
+  const [showFilters, setShowFilters] = useState(false);
 
   useEffect(() => {
-    if (users.length === 0) {
-      fetchUsers();
-    }
+    fetchUsers();
   }, []);
 
   const fetchUsers = async () => {
     try {
       const response = await userService.getUsers();
-      // Keep strict scope: only client/agent
-      const filteredUsers = response.data.filter(u => ['client', 'agent'].includes(u.role));
-      setUsers(filteredUsers);
+      setUsers(response.data);
     } catch (error) {
       Alert.alert('Error', 'Failed to fetch users');
     } finally {
@@ -32,123 +30,86 @@ const UsersScreen = () => {
     }
   };
 
-  const handleToggleStatus = (id, currentStatus) => {
-    const isBlocked = currentStatus === 'blocked';
-    const action = isBlocked ? 'Unblock' : 'Block';
-    const newStatus = isBlocked ? 'active' : 'blocked';
+  const handleToggleBlock = async (id, currentStatus) => {
+    console.log(`Toggle block for user ${id}, current status: ${currentStatus}`);
+    const isCurrentlyBlocked = currentStatus === 'blocked';
 
-    const performUpdate = async () => {
-      // Optimistic Update
-      setUsers(prev => prev.map(u => u.id === id ? { ...u, status: newStatus } : u));
-
+    const performAction = async () => {
+      console.log(`Performing toggle action. New blocked state will be: ${!isCurrentlyBlocked}`);
       try {
-        await userService.updateUserStatus(id, newStatus);
+        await userService.updateUserBlockStatus(id, !isCurrentlyBlocked);
+        await fetchUsers();
       } catch (error) {
-        Alert.alert('Error', 'Failed to update status');
-        setUsers(prev => prev.map(u => u.id === id ? { ...u, status: currentStatus } : u));
+        console.error("Error toggling user block status:", error);
+        const msg = error.response?.data?.message || 'Failed to update user status';
+        Alert.alert('Error', msg);
       }
     };
 
-    if (Platform.OS === 'web') {
-      if (window.confirm(`Are you sure you want to ${action} this user?`)) {
-        performUpdate();
-      }
+    if (isCurrentlyBlocked) {
+      console.log("Unblocking user - calling performAction directly");
+      performAction();
     } else {
-      Alert.alert(
-        `Confirm ${action}`,
-        `Are you sure you want to ${action.toLowerCase()} this user?`,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: `Yes, ${action}`, style: isBlocked ? 'default' : 'destructive', onPress: performUpdate }
-        ]
-      );
-    }
-  };
+      console.log("Blocking user - showing confirmation dialog");
 
-  const toggleSelection = (id) => {
-    setSelectedIds(prev =>
-      prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
-    );
-  };
-
-  const handleBatchAction = (action) => {
-    // action: 'block' or 'unblock'
-    const newStatus = action === 'block' ? 'blocked' : 'active';
-    const targets = users.filter(u => selectedIds.includes(u.id));
-
-    // Filter out users who don't need update (e.g. blocking an already blocked user)
-    const usersToUpdate = targets.filter(u => u.status !== newStatus);
-
-    if (usersToUpdate.length === 0) {
-      Alert.alert('Info', 'No eligible users selected for this action.');
-      return;
-    }
-
-    const performBatchUpdate = async () => {
-      // Optimistic Update
-      setUsers(prev => prev.map(u => selectedIds.includes(u.id) ? { ...u, status: newStatus } : u));
-      setSelectedIds([]); // Clear selection
-
-      try {
-        await Promise.all(usersToUpdate.map(u => userService.updateUserStatus(u.id, newStatus)));
-      } catch (error) {
-        Alert.alert('Error', 'Failed to update some users');
-        fetchUsers(); // Revert by refetching
+      if (Platform.OS === 'web') {
+        if (window.confirm("Are you sure you want to block this user?")) {
+          console.log("Web confirmation accepted");
+          performAction();
+        } else {
+          console.log("Web confirmation cancelled");
+        }
+      } else {
+        Alert.alert(
+          "Confirm Block",
+          "Are you sure you want to block this user?",
+          [
+            { text: "Cancel", style: "cancel", onPress: () => console.log("Alert cancelled") },
+            {
+              text: "Block", style: "destructive", onPress: () => {
+                console.log("Alert confirmed");
+                performAction();
+              }
+            }
+          ]
+        );
       }
-    };
-
-    if (Platform.OS === 'web') {
-      if (window.confirm(`Confirm ${action} ${usersToUpdate.length} selected users?`)) {
-        performBatchUpdate();
-      }
-    } else {
-      Alert.alert(
-        `Confirm Batch ${action.charAt(0).toUpperCase() + action.slice(1)}`,
-        `Are you sure you want to ${action} ${usersToUpdate.length} users?`,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Yes', style: action === 'block' ? 'destructive' : 'default', onPress: performBatchUpdate }
-        ]
-      );
     }
   };
 
-  const filteredList = users.filter(user => {
-    const matchesRole = selectedRole === 'all' ? true : user.role === selectedRole;
-    const matchesSearch = (user.name || '').toLowerCase().includes((searchQuery || '').toLowerCase());
-    return matchesRole && matchesSearch;
+  const filteredUsers = users.filter(user => {
+    const matchesSearch =
+      user.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      user.email.toLowerCase().includes(searchQuery.toLowerCase());
+
+    const matchesRole = roleFilter === 'all' || user.role === roleFilter;
+    const matchesStatus = statusFilter === 'all' || user.status === statusFilter;
+
+    return matchesSearch && matchesRole && matchesStatus;
   });
 
   const renderItem = ({ item }) => {
-    const isSelected = selectedIds.includes(item.id);
+    const isBlocked = item.status === 'blocked';
     return (
-      <View style={[styles.card, isSelected && styles.selectedCard]}>
+      <View style={styles.card}>
         <View style={styles.cardContent}>
-          {/* Checkbox Area */}
-          <Pressable onPress={() => toggleSelection(item.id)} style={styles.checkboxContainer}>
-            <Ionicons
-              name={isSelected ? "checkbox" : "square-outline"}
-              size={24}
-              color={isSelected ? colors.primary : colors.textSecondary}
-            />
-          </Pressable>
-
-          {/* Info Area */}
           <View style={styles.infoContainer}>
-            <View style={styles.infoRow}>
-              <View>
+            <View style={styles.header}>
+              <View style={styles.nameRow}>
                 <Text style={styles.name}>{item.name}</Text>
-                <Text style={styles.role}>{item.role.toUpperCase()}</Text>
+                <StatusBadge status={item.status} />
               </View>
-              <StatusBadge status={item.status} />
+              <Text style={styles.email}>
+                <Ionicons name="mail-outline" size={14} color={colors.textSecondary} /> {item.email}
+              </Text>
+              <Text style={styles.role}>{item.role.toUpperCase()}</Text>
             </View>
 
-            {/* Individual Action (Optional: can hide if selection active, but keeping for now) */}
             <View style={styles.actions}>
               <AdminButton
-                title={item.status === 'active' ? 'Block' : 'Unblock'}
-                type={item.status === 'active' ? 'danger' : 'success'}
-                onPress={() => handleToggleStatus(item.id, item.status)}
+                title={isBlocked ? 'Unblock' : 'Block'}
+                type={isBlocked ? 'success' : 'danger'}
+                onPress={() => handleToggleBlock(item.id, item.status)}
                 style={styles.actionButton}
               />
             </View>
@@ -165,55 +126,84 @@ const UsersScreen = () => {
   return (
     <View style={styles.container}>
       <View style={styles.headerContainer}>
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search by name..."
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-        />
-        <View style={styles.filterContainer}>
-          {['all', 'client', 'agent'].map(role => (
-            <AdminButton
-              key={role}
-              title={role.charAt(0).toUpperCase() + role.slice(1)}
-              type={selectedRole === role ? 'primary' : 'secondary'}
-              onPress={() => setSelectedRole(role)}
-              style={[styles.filterBtn, selectedRole !== role && styles.inactiveFilter]}
+        <View style={styles.searchBar}>
+          <Ionicons name="search-outline" size={20} color={colors.textSecondary} style={styles.searchIcon} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search by name or email..."
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholderTextColor={colors.textSecondary}
+          />
+          <Pressable
+            onPress={() => setShowFilters(!showFilters)}
+            style={[styles.filterIconButton, showFilters && styles.filterIconButtonActive]}
+          >
+            <Ionicons
+              name="options-outline"
+              size={20}
+              color={showFilters ? colors.white : colors.primary}
             />
-          ))}
+          </Pressable>
         </View>
+
+        {showFilters && (
+          <View style={styles.filterPanel}>
+            <View style={styles.filterRow}>
+              <Text style={styles.filterTitle}>Role</Text>
+              <View style={styles.chipContainer}>
+                {['all', 'user', 'agent'].map(role => (
+                  <Pressable
+                    key={role}
+                    onPress={() => setRoleFilter(role)}
+                    style={[
+                      styles.chip,
+                      roleFilter === role && styles.chipActive
+                    ]}
+                  >
+                    <Text style={[
+                      styles.chipText,
+                      roleFilter === role && styles.chipTextActive
+                    ]}>
+                      {role === 'all' ? 'All' : role.charAt(0).toUpperCase() + role.slice(1)}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+
+            <View style={styles.filterRow}>
+              <Text style={styles.filterTitle}>Status</Text>
+              <View style={styles.chipContainer}>
+                {['all', 'active', 'blocked'].map(status => (
+                  <Pressable
+                    key={status}
+                    onPress={() => setStatusFilter(status)}
+                    style={[
+                      styles.chip,
+                      statusFilter === status && styles.chipActive
+                    ]}
+                  >
+                    <Text style={[
+                      styles.chipText,
+                      statusFilter === status && styles.chipTextActive
+                    ]}>
+                      {status === 'all' ? 'All' : status.charAt(0).toUpperCase() + status.slice(1)}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          </View>
+        )}
       </View>
 
       <FlatList
-        data={filteredList}
+        data={filteredUsers}
         renderItem={renderItem}
         keyExtractor={item => item.id.toString()}
-        contentContainerStyle={[
-          styles.list,
-          selectedIds.length > 0 && { paddingBottom: 100 } // Add padding for floating bar
-        ]}
-        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.list}
       />
-
-      {/* Batch Action Bar */}
-      {selectedIds.length > 0 && (
-        <View style={styles.batchBar}>
-          <Text style={styles.batchText}>{selectedIds.length} Selected</Text>
-          <View style={styles.batchActions}>
-            <AdminButton
-              title="Block Selected"
-              type="danger"
-              onPress={() => handleBatchAction('block')}
-            />
-            <View style={{ width: 10 }} />
-            <AdminButton
-              title="Unblock Selected"
-              type="success"
-              onPress={() => handleBatchAction('unblock')}
-            />
-          </View>
-        </View>
-      )}
     </View>
   );
 };
@@ -223,13 +213,93 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
+  headerContainer: {
+    padding: 16,
+    backgroundColor: colors.white,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+  },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.background,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 12,
+    height: 50,
+  },
+  searchIcon: {
+    marginRight: 8,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 16,
+    color: colors.text,
+    height: '100%',
+  },
+  filterIconButton: {
+    padding: 8,
+    borderRadius: 8,
+    marginLeft: 8,
+  },
+  filterIconButtonActive: {
+    backgroundColor: colors.primary,
+  },
+  filterPanel: {
+    marginTop: 16,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: colors.surface,
+  },
+  filterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  filterTitle: {
+    width: 60,
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: colors.textSecondary,
+  },
+  chipContainer: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: 8,
+  },
+  chip: {
+    paddingVertical: 6,
+    paddingHorizontal: 16,
+    borderRadius: 20,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  chipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  chipText: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    fontWeight: '600',
+  },
+  chipTextActive: {
+    color: colors.white,
+  },
   centered: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },
   list: {
-    padding: 20,
+    padding: 16,
   },
   card: {
     backgroundColor: colors.white,
@@ -237,41 +307,37 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     marginBottom: 12,
-    overflow: 'hidden',
-  },
-  selectedCard: {
-    borderColor: colors.primary,
-    backgroundColor: '#F0F9FF',
+    padding: 16,
   },
   cardContent: {
     flexDirection: 'row',
   },
-  checkboxContainer: {
-    padding: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRightWidth: 1,
-    borderRightColor: colors.surface,
-  },
   infoContainer: {
     flex: 1,
-    padding: 16,
   },
-  infoRow: {
+  header: {
+    marginBottom: 12,
+  },
+  nameRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 8,
   },
   name: {
     fontSize: 18,
     fontWeight: 'bold',
     color: colors.text,
   },
+  email: {
+    fontSize: 14,
+    color: colors.textSecondary,
+    marginBottom: 4,
+  },
   role: {
     fontSize: 12,
     color: colors.textSecondary,
-    marginTop: 2,
+    fontWeight: '600',
   },
   actions: {
     flexDirection: 'row',
@@ -282,63 +348,9 @@ const styles = StyleSheet.create({
   },
   actionButton: {
     paddingVertical: 6,
-    paddingHorizontal: 12,
-    minWidth: 70,
-  },
-  headerContainer: {
-    padding: 16,
-    paddingBottom: 0,
-    backgroundColor: colors.background,
-  },
-  searchInput: {
-    backgroundColor: colors.white,
     paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginBottom: 12,
+    minWidth: 90,
   },
-  filterContainer: {
-    flexDirection: 'row',
-    justifyContent: 'flex-start',
-    gap: 8,
-  },
-  filterBtn: {
-    minWidth: 60,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: 4,
-  },
-  inactiveFilter: {
-    opacity: 0.6,
-    backgroundColor: colors.secondary,
-  },
-  batchBar: {
-    position: 'absolute',
-    bottom: 20,
-    left: 20,
-    right: 20,
-    backgroundColor: colors.text, // Dark background
-    borderRadius: 12,
-    padding: 16,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    elevation: 5,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 3.84,
-  },
-  batchText: {
-    color: colors.white,
-    fontWeight: 'bold',
-    fontSize: 16,
-  },
-  batchActions: {
-    flexDirection: 'row',
-  }
 });
 
 export default UsersScreen;

@@ -1,8 +1,9 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../constants/colors';
-import { builderService, propertyService, userService } from '../services/api';
+import { authService, builderService, propertyService, userService } from '../services/api';
 
 const StatsCard = ({ label, count, color }) => (
   <View style={[styles.statsCard, { borderLeftColor: color }]}>
@@ -46,9 +47,28 @@ const DashboardScreen = ({ navigation }) => {
     }, [])
   );
 
+  const handleLogout = async () => {
+    try {
+      await authService.logout();
+      // Reset navigation stack and navigate to Login
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'Login' }],
+      });
+    } catch (error) {
+      Alert.alert('Error', 'Failed to logout');
+    }
+  };
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.header}>Dashboard</Text>
+      <View style={styles.headerContainer}>
+        <Text style={styles.header}>Dashboard</Text>
+        <Pressable onPress={handleLogout} style={styles.logoutButton}>
+          <Ionicons name="log-out-outline" size={24} color={colors.danger} />
+          <Text style={styles.logoutText}>Logout</Text>
+        </Pressable>
+      </View>
 
       {/* Stats Grid */}
       <View style={styles.statsGrid}>
@@ -96,11 +116,27 @@ const styles = StyleSheet.create({
   content: {
     padding: 20,
   },
+  headerContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
   header: {
     fontSize: 28,
     fontWeight: 'bold',
     color: colors.text,
-    marginBottom: 20,
+  },
+  logoutButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 8,
+    gap: 4,
+  },
+  logoutText: {
+    color: colors.danger,
+    fontWeight: '600',
+    fontSize: 16,
   },
   statsGrid: {
     marginBottom: 30,
