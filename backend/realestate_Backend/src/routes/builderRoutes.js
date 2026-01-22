@@ -1,11 +1,14 @@
-const express = require("express")
-const router = express.Router()
-const { protect, allow } = require("../middlewares/authMiddleware")
-const builderController = require("../controllers/builderController")
+const express = require("express");
+const router = express.Router();
+const { protect, allow } = require("../middlewares/authMiddleware");
+const controller = require("../controllers/builderController");
 
-// All routes require admin authentication
-router.get("/", protect, allow("admin"), builderController.getBuilders)
-router.patch("/:id/status", protect, allow("admin"), builderController.updateBuilderStatus)
-router.patch("/:id/kyc", protect, allow("admin"), builderController.updateKycStatus)
+router.use(protect, allow("admin"));
 
-module.exports = router
+router.get("/", controller.getBuilders);
+router.patch("/:builderId/approve", controller.approveBuilderKyc);
+router.patch("/:builderId/reject", controller.rejectBuilderKyc);
+router.patch("/:userId/block", controller.blockBuilder);
+router.patch("/:userId/unblock", controller.unblockBuilder);
+
+module.exports = router;

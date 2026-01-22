@@ -31,43 +31,63 @@ const UsersScreen = () => {
   };
 
   const handleToggleBlock = async (id, currentStatus) => {
-    console.log(`Toggle block for user ${id}, current status: ${currentStatus}`);
+    if (__DEV__) {
+      console.log(`Toggle block for user ${id}, current status: ${currentStatus}`);
+    }
     const isCurrentlyBlocked = currentStatus === 'blocked';
 
     const performAction = async () => {
-      console.log(`Performing toggle action. New blocked state will be: ${!isCurrentlyBlocked}`);
+      if (__DEV__) {
+        console.log(`Performing toggle action. New blocked state will be: ${!isCurrentlyBlocked}`);
+      }
       try {
         await userService.updateUserBlockStatus(id, !isCurrentlyBlocked);
         await fetchUsers();
       } catch (error) {
-        console.error("Error toggling user block status:", error);
+        if (__DEV__) {
+          console.error("Error toggling user block status:", error);
+        }
         const msg = error.response?.data?.message || 'Failed to update user status';
         Alert.alert('Error', msg);
       }
     };
 
     if (isCurrentlyBlocked) {
-      console.log("Unblocking user - calling performAction directly");
+      if (__DEV__) {
+        console.log("Unblocking user - calling performAction directly");
+      }
       performAction();
     } else {
-      console.log("Blocking user - showing confirmation dialog");
+      if (__DEV__) {
+        console.log("Blocking user - showing confirmation dialog");
+      }
 
       if (Platform.OS === 'web') {
         if (window.confirm("Are you sure you want to block this user?")) {
-          console.log("Web confirmation accepted");
+          if (__DEV__) {
+            console.log("Web confirmation accepted");
+          }
           performAction();
         } else {
-          console.log("Web confirmation cancelled");
+          if (__DEV__) {
+            console.log("Web confirmation cancelled");
+          }
         }
       } else {
         Alert.alert(
           "Confirm Block",
           "Are you sure you want to block this user?",
           [
-            { text: "Cancel", style: "cancel", onPress: () => console.log("Alert cancelled") },
+            { text: "Cancel", style: "cancel", onPress: () => {
+              if (__DEV__) {
+                console.log("Alert cancelled");
+              }
+            }},
             {
               text: "Block", style: "destructive", onPress: () => {
-                console.log("Alert confirmed");
+                if (__DEV__) {
+                  console.log("Alert confirmed");
+                }
                 performAction();
               }
             }

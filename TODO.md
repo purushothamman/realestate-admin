@@ -1,0 +1,1 @@
+- [x] Guard console.log and console.error statements in handleToggleBlock function with __DEV__

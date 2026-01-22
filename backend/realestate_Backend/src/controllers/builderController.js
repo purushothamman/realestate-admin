@@ -1,60 +1,120 @@
-const pool = require("../config/db")
+const pool = require("../config/db");
 
-// Get all builders (users with role = 'builder')
+/**
+ * ==============================
+ * GET ALL BUILDERS (ADMIN ONLY)
+ * ==============================
+ * - Joins users + builders
+ * - Shows KYC status + block status
+ */
 exports.getBuilders = async (req, res) => {
-    try {
-        const [builders] = await pool.query(
-            `SELECT id, name, email, phone, kyc_status, status, is_blocked, created_at 
-             FROM users 
-             WHERE role = 'builder'
-             ORDER BY created_at DESC`
-        )
+  try {
+    const [rows] = await pool.query(`
+      SELECT
+        u.id AS user_id,
+        u.name,
+        u.email,
+        u.phone,
+        u.is_blocked,
+        b.id AS builder_id,
+        b.company_name,
+        b.gst_or_pan,
+        b.verification_status,
+        b.address,
+        b.created_at
+      FROM users u
+      INNER JOIN builders b ON u.id = b.user_id
+      WHERE u.role = 'builder'
+      ORDER BY b.created_at DESC
+    `);
 
-        res.json(builders)
-    } catch (err) {
-        res.status(500).json({ error: err.message })
-    }
-}
+    res.json(
+      rows.map(b => ({
+        ...b,
+        status: b.is_blocked ? "blocked" : "active",
+      }))
+    );
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
 
-// Update builder status (suspend/activate)
-exports.updateBuilderStatus = async (req, res) => {
-    try {
-        const { id } = req.params
-        const { status } = req.body  // 'active', 'suspended', 'inactive'
+/**
+ * ==============================
+ * APPROVE BUILDER KYC
+ * ==============================
+ */
+exports.approveBuilderKyc = async (req, res) => {
+  try {
+    const { builderId } = req.params;
 
-        await pool.query(
-            "UPDATE users SET status = ? WHERE id = ? AND role = 'builder'",
-            [status, id]
-        )
+    await pool.query(
+      "UPDATE builders SET verification_status = 'approved' WHERE id = ?",
+      [builderId]
+    );
 
-        res.json({
-            success: true,
-            message: `Builder status updated to ${status}`
-        })
-    } catch (err) {
-        res.status(500).json({ error: err.message })
-    }
-}
+    res.json({ message: "Builder KYC approved" });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
 
-// Update KYC status
-exports.updateKycStatus = async (req, res) => {
-    try {
-        const { id } = req.params
-        const { kyc_status } = req.body  // 'approved', 'rejected', 'pending'
+/**
+ * ==============================
+ * REJECT BUILDER KYC
+ * ==============================
+ */
+exports.rejectBuilderKyc = async (req, res) => {
+  try {
+    const { builderId } = req.params;
 
-        // If KYC is approved, set status to active
-        const newStatus = kyc_status === 'approved' ? 'active' : 'inactive'
+    await pool.query(
+      "UPDATE builders SET verification_status = 'rejected' WHERE id = ?",
+      [builderId]
+    );
 
-        await pool.query(
-            "UPDATE users SET kyc_status = ?, status = ? WHERE id = ? AND role = 'builder'",
-            [kyc_status, newStatus, id]
-        )
+    res.json({ message: "Builder KYC rejected" });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
 
-        res.json({
-            success: true,
-            message: `KYC ${kyc_status}`
-        })
-    } catch (err) {
-        res.status(500).json({ error: err.message })
-    }
-}
+/**
+ * ==============================
+ * BLOCK BUILDER (USER ACCOUNT)
+ * ==============================
+ */
+exports.blockBuilder = async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    await pool.query(
+      "UPDATE users SET is_blocked = 1 WHERE id = ? AND role = 'builder'",
+      [userId]
+    );
+
+    res.json({ message: "Builder blocked" });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+/**
+ * ==============================
+ * UNBLOCK BUILDER (USER ACCOUNT)
+ * ==============================
+ */
+exports.unblockBuilder = async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    await pool.query(
+      "UPDATE users SET is_blocked = 0 WHERE id = ? AND role = 'builder'",
+      [userId]
+    );
+
+    res.json({ message: "Builder unblocked" });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};

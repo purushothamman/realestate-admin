@@ -73,12 +73,17 @@ export const builderService = {
         const response = await apiClient.get('/builders');
         return { data: response.data, status: response.status };
     },
-    updateBuilderStatus: async (id, status) => {
-        const response = await apiClient.patch(`/builders/${id}/status`, { status });
+    approveBuilderKyc: async (builderId) => {
+        const response = await apiClient.patch(`/builders/${builderId}/approve`);
         return { data: response.data, status: response.status };
     },
-    updateKycStatus: async (id, kyc_status) => {
-        const response = await apiClient.patch(`/builders/${id}/kyc`, { kyc_status });
+    rejectBuilderKyc: async (builderId) => {
+        const response = await apiClient.patch(`/builders/${builderId}/reject`);
+        return { data: response.data, status: response.status };
+    },
+    updateUserBlockStatus: async (userId, is_blocked) => {
+        const endpoint = is_blocked ? `/builders/${userId}/block` : `/builders/${userId}/unblock`;
+        const response = await apiClient.patch(endpoint);
         return { data: response.data, status: response.status };
     },
 };
