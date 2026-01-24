@@ -16,22 +16,26 @@ exports.getBuilders = async (req, res) => {
         u.email,
         u.phone,
         u.is_blocked,
+        u.created_at AS user_created_at,
         b.id AS builder_id,
         b.company_name,
         b.gst_or_pan,
         b.verification_status,
         b.address,
-        b.created_at
+        b.created_at AS builder_created_at
       FROM users u
-      INNER JOIN builders b ON u.id = b.user_id
+      LEFT JOIN builders b ON u.id = b.user_id
       WHERE u.role = 'builder'
-      ORDER BY b.created_at DESC
+      ORDER BY COALESCE(b.created_at, u.created_at) DESC
     `);
 
     res.json(
       rows.map(b => ({
         ...b,
+        // If no builder record exists, set verification_status to 'not_submitted'
+        verification_status: b.verification_status || 'not_submitted',
         status: b.is_blocked ? "blocked" : "active",
+        created_at: b.builder_created_at || b.user_created_at,
       }))
     );
   } catch (err) {

@@ -1,21 +1,35 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../constants/colors';
 import { authService, builderService, propertyService, userService } from '../services/api';
 
-const StatsCard = ({ label, count, color }) => (
-  <View style={[styles.statsCard, { borderLeftColor: color }]}>
-    <Text style={styles.statsCount}>{count}</Text>
-    <Text style={styles.statsLabel}>{label}</Text>
+const StatsCard = ({ label, count, color, icon }) => (
+  <View style={[styles.statsCard, { shadowColor: color }]}>
+    <View style={[styles.iconContainer, { backgroundColor: color + '20' }]}>
+      <Ionicons name={icon} size={24} color={color} />
+    </View>
+    <View>
+      <Text style={styles.statsCount}>{count}</Text>
+      <Text style={styles.statsLabel}>{label}</Text>
+    </View>
   </View>
 );
 
-const DashboardCard = ({ title, subtitle, onPress, color }) => (
-  <Pressable style={[styles.card, { borderLeftColor: color }]} onPress={onPress}>
-    <Text style={styles.cardTitle}>{title}</Text>
-    <Text style={styles.cardSubtitle}>{subtitle}</Text>
+const DashboardCard = ({ title, subtitle, onPress, color, icon }) => (
+  <Pressable
+    style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+    onPress={onPress}
+  >
+    <View style={[styles.cardIcon, { backgroundColor: color + '15' }]}>
+      <Ionicons name={icon} size={28} color={color} />
+    </View>
+    <View style={styles.cardContent}>
+      <Text style={styles.cardTitle}>{title}</Text>
+      <Text style={styles.cardSubtitle}>{subtitle}</Text>
+    </View>
+    <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
   </Pressable>
 );
 
@@ -32,7 +46,7 @@ const DashboardScreen = ({ navigation }) => {
             propertyService.getProperties()
           ]);
 
-          const clients = usersRes.data.filter(u => u.role === 'client').length;
+          const clients = usersRes.data.filter(u => u.role === 'user').length;
           const agents = usersRes.data.filter(u => u.role === 'agent').length;
           const builders = buildersRes.data.length;
           const properties = propertiesRes.data.length;
@@ -50,7 +64,6 @@ const DashboardScreen = ({ navigation }) => {
   const handleLogout = async () => {
     try {
       await authService.logout();
-      // Reset navigation stack and navigate to Login
       navigation.reset({
         index: 0,
         routes: [{ name: 'Login' }],
@@ -63,9 +76,15 @@ const DashboardScreen = ({ navigation }) => {
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.headerContainer}>
-        <Text style={styles.header}>Dashboard</Text>
-        <Pressable onPress={handleLogout} style={styles.logoutButton}>
-          <Ionicons name="log-out-outline" size={24} color={colors.danger} />
+        <View>
+          <Text style={styles.greeting}>Welcome, Admin</Text>
+          <Text style={styles.subGreeting}>Here's your overview</Text>
+        </View>
+        <Pressable
+          onPress={handleLogout}
+          style={({ pressed }) => [styles.logoutButton, pressed && styles.logoutPressed]}
+        >
+          <Ionicons name="log-out-outline" size={20} color={colors.danger} />
           <Text style={styles.logoutText}>Logout</Text>
         </Pressable>
       </View>
@@ -73,35 +92,58 @@ const DashboardScreen = ({ navigation }) => {
       {/* Stats Grid */}
       <View style={styles.statsGrid}>
         <View style={styles.statsRow}>
-          <StatsCard label="Total Clients" count={stats.clients} color="#4CAF50" />
-          <StatsCard label="Total Agents" count={stats.agents} color="#2196F3" />
+          <StatsCard
+            label="Total Clients"
+            count={stats.clients}
+            color="#4CAF50" // Green
+            icon="people"
+          />
+          <StatsCard
+            label="Total Agents"
+            count={stats.agents}
+            color="#2196F3" // Blue
+            icon="briefcase"
+          />
         </View>
         <View style={styles.statsRow}>
-          <StatsCard label="Total Builders" count={stats.builders} color="#FF9800" />
-          <StatsCard label="Total Properties" count={stats.properties} color="#9C27B0" />
+          <StatsCard
+            label="Total Builders"
+            count={stats.builders}
+            color="#FF9800" // Orange
+            icon="construct"
+          />
+          <StatsCard
+            label="Properties"
+            count={stats.properties}
+            color="#9C27B0" // Purple
+            icon="home"
+          />
         </View>
       </View>
 
-      <Text style={styles.subHeader}>Select a module to manage</Text>
+      <Text style={styles.sectionTitle}>Management Modules</Text>
 
       <DashboardCard
         title="Users Management"
-        subtitle="View clients, update status"
+        subtitle="Manage clients & agents accounts"
         color={colors.primary}
+        icon="people-circle"
         onPress={() => navigation.navigate('Users')}
       />
 
       <DashboardCard
         title="Builders Management"
-        subtitle="KYC approvals, suspension"
+        subtitle="KYC verification & approvals"
         color={colors.info}
+        icon="business"
         onPress={() => navigation.navigate('Builders')}
       />
 
       <DashboardCard
         title="Properties Moderation"
-        subtitle="Approve/Reject listings"
+        subtitle="Review property listings"
         color={colors.warning}
+        icon="list"
         onPress={() => navigation.navigate('Properties')}
       />
     </ScrollView>
@@ -111,92 +153,134 @@ const DashboardScreen = ({ navigation }) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: '#F5F7FA', // Slightly cooler gray
   },
   content: {
-    padding: 20,
+    padding: 24,
+    paddingTop: Platform.OS === 'web' ? 40 : 24,
   },
   headerContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 20,
+    alignItems: 'flex-start',
+    marginBottom: 32,
   },
-  header: {
+  greeting: {
     fontSize: 28,
-    fontWeight: 'bold',
+    fontWeight: '800',
     color: colors.text,
+    letterSpacing: -0.5,
+  },
+  subGreeting: {
+    fontSize: 16,
+    color: colors.textSecondary,
+    marginTop: 4,
   },
   logoutButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 8,
-    gap: 4,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: 20,
+    backgroundColor: '#FFF0F0',
+    borderWidth: 1,
+    borderColor: '#FFDcdc',
+  },
+  logoutPressed: {
+    backgroundColor: '#FFE0E0',
   },
   logoutText: {
     color: colors.danger,
     fontWeight: '600',
-    fontSize: 16,
+    fontSize: 14,
+    marginLeft: 6,
   },
   statsGrid: {
-    marginBottom: 30,
-    gap: 12,
+    marginBottom: 40,
+    gap: 16,
   },
   statsRow: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 16,
   },
   statsCard: {
     flex: 1,
     backgroundColor: colors.white,
     padding: 16,
-    borderRadius: 12,
-    borderLeftWidth: 5,
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 1.41,
+    borderRadius: 20,
+    elevation: 4,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.03)',
+  },
+  iconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: 12,
   },
   statsCount: {
-    fontSize: 24,
-    fontWeight: 'bold',
+    fontSize: 28,
+    fontWeight: '800',
     color: colors.text,
-    marginBottom: 4,
+    marginBottom: 2,
   },
   statsLabel: {
-    fontSize: 12,
+    fontSize: 13,
     color: colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    fontWeight: '500',
   },
-  subHeader: {
-    fontSize: 16,
-    color: colors.textSecondary,
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.text,
     marginBottom: 16,
-    fontWeight: '600',
+    marginLeft: 4,
   },
   card: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: colors.white,
     padding: 20,
-    borderRadius: 8,
+    borderRadius: 20,
     marginBottom: 16,
+    elevation: 2,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
     borderWidth: 1,
-    borderColor: colors.border,
-    borderLeftWidth: 6,
-    elevation: 1,
+    borderColor: 'rgba(0,0,0,0.03)',
+  },
+  cardPressed: {
+    transform: [{ scale: 0.99 }],
+    backgroundColor: '#FAFAFA',
+  },
+  cardIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 16,
+  },
+  cardContent: {
+    flex: 1,
   },
   cardTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
+    fontSize: 17,
+    fontWeight: '700',
     color: colors.text,
     marginBottom: 4,
   },
   cardSubtitle: {
-    fontSize: 14,
+    fontSize: 13,
     color: colors.textSecondary,
+    lineHeight: 18,
   },
 });
 

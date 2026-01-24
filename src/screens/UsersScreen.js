@@ -7,7 +7,7 @@ import { colors } from '../constants/colors';
 import { userService } from '../services/api';
 
 
-const UsersScreen = () => {
+const UsersScreen = ({ navigation }) => {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -78,11 +78,13 @@ const UsersScreen = () => {
           "Confirm Block",
           "Are you sure you want to block this user?",
           [
-            { text: "Cancel", style: "cancel", onPress: () => {
-              if (__DEV__) {
-                console.log("Alert cancelled");
+            {
+              text: "Cancel", style: "cancel", onPress: () => {
+                if (__DEV__) {
+                  console.log("Alert cancelled");
+                }
               }
-            }},
+            },
             {
               text: "Block", style: "destructive", onPress: () => {
                 if (__DEV__) {
@@ -126,6 +128,11 @@ const UsersScreen = () => {
             </View>
 
             <View style={styles.actions}>
+              <AdminButton
+                title="View Details"
+                onPress={() => navigation.navigate('UserDetails', { user: item })}
+                style={styles.actionButton}
+              />
               <AdminButton
                 title={isBlocked ? 'Unblock' : 'Block'}
                 type={isBlocked ? 'success' : 'danger'}
@@ -361,7 +368,7 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
+    justifyContent: 'space-between',
     borderTopWidth: 1,
     borderTopColor: colors.surface,
     paddingTop: 12,

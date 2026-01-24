@@ -4,6 +4,7 @@ import { colors } from '../constants/colors';
 const StatusBadge = ({ status }) => {
     let backgroundColor = colors.surface;
     let textColor = colors.text;
+    let displayText = status.toUpperCase();
 
     switch (status.toLowerCase()) {
         case 'active':
@@ -21,6 +22,11 @@ const StatusBadge = ({ status }) => {
             backgroundColor = colors.warning + '20';
             textColor = colors.warning; // darker yellow? warning is yellow
             break;
+        case 'not_submitted':
+            backgroundColor = colors.textSecondary + '20';
+            textColor = colors.textSecondary;
+            displayText = 'NOT SUBMITTED';
+            break;
         default:
             backgroundColor = colors.secondary + '20';
             textColor = colors.secondary;
@@ -29,7 +35,7 @@ const StatusBadge = ({ status }) => {
     return (
         <View style={[styles.badge, { backgroundColor }]}>
             <Text style={[styles.text, { color: textColor }]}>
-                {status.toUpperCase()}
+                {displayText}
             </Text>
         </View>
     );

@@ -7,7 +7,7 @@ import { colors } from '../constants/colors';
 import { builderService } from '../services/api';
 
 
-const BuildersScreen = () => {
+const BuildersScreen = ({ navigation }) => {
   const [builders, setBuilders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -192,78 +192,108 @@ const BuildersScreen = () => {
                 <Text style={styles.name}>{item.name}</Text>
                 <View style={styles.statusContainer}>
                   <StatusBadge status={isBlocked ? 'blocked' : 'active'} />
-                  {item.verification_status && (
-                    <StatusBadge status={item.verification_status} />
-                  )}
+                  <StatusBadge status={item.verification_status} />
                 </View>
               </View>
               <Text style={styles.email}>
                 <Ionicons name="mail-outline" size={14} color={colors.textSecondary} /> {item.email}
               </Text>
-              <Text style={styles.company}>{item.company_name}</Text>
+              {item.company_name ? (
+                <Text style={styles.company}>{item.company_name}</Text>
+              ) : (
+                <Text style={[styles.company, styles.placeholderText]}>No company details submitted</Text>
+              )}
             </View>
 
             <View style={styles.actions}>
-              {/* CASE 1: pending + not blocked → Show Approve, Reject */}
-              {item.verification_status === 'pending' && !item.is_blocked ? (
-                <>
+              <AdminButton
+                title="View Details"
+                onPress={() => navigation.navigate('BuilderDetails', { builder: item })}
+                style={styles.actionButton}
+              />
+
+              <View style={{ flexDirection: 'row' }}>
+                {/* CASE 1: not_submitted + not blocked → Show Block */}
+                {item.verification_status === 'not_submitted' && !item.is_blocked ? (
                   <AdminButton
-                    title="Approve"
-                    type="success"
-                    onPress={() => handleApproveKyc(item.builder_id)}
-                    style={[styles.actionButton, { marginRight: 8 }]}
-                  />
-                  <AdminButton
-                    title="Reject"
+                    title="Block"
                     type="danger"
-                    onPress={() => handleRejectKyc(item.builder_id)}
+                    onPress={() => handleBlock(item.user_id)}
                     style={styles.actionButton}
                   />
-                </>
-              ) : null}
+                ) : null}
 
-              {/* CASE 2: pending + blocked → Show Unblock */}
-              {item.verification_status === 'pending' && item.is_blocked ? (
-                <AdminButton
-                  title="Unblock"
-                  type="success"
-                  onPress={() => handleUnblock(item.user_id)}
-                  style={styles.actionButton}
-                />
-              ) : null}
+                {/* CASE 2: not_submitted + blocked → Show Unblock */}
+                {item.verification_status === 'not_submitted' && item.is_blocked ? (
+                  <AdminButton
+                    title="Unblock"
+                    type="success"
+                    onPress={() => handleUnblock(item.user_id)}
+                    style={styles.actionButton}
+                  />
+                ) : null}
 
-              {/* CASE 3: approved + not blocked → Show Block */}
-              {item.verification_status === 'approved' && !item.is_blocked ? (
-                <AdminButton
-                  title="Block"
-                  type="danger"
-                  onPress={() => handleBlock(item.user_id)}
-                  style={styles.actionButton}
-                />
-              ) : null}
+                {/* CASE 3: pending + not blocked → Show Approve, Reject */}
+                {item.verification_status === 'pending' && !item.is_blocked ? (
+                  <>
+                    <AdminButton
+                      title="Approve"
+                      type="success"
+                      onPress={() => handleApproveKyc(item.builder_id)}
+                      style={[styles.actionButton, { marginRight: 8 }]}
+                    />
+                    <AdminButton
+                      title="Reject"
+                      type="danger"
+                      onPress={() => handleRejectKyc(item.builder_id)}
+                      style={styles.actionButton}
+                    />
+                  </>
+                ) : null}
 
-              {/* CASE 4: approved + blocked → Show Unblock */}
-              {item.verification_status === 'approved' && item.is_blocked ? (
-                <AdminButton
-                  title="Unblock"
-                  type="success"
-                  onPress={() => handleUnblock(item.user_id)}
-                  style={styles.actionButton}
-                />
-              ) : null}
+                {/* CASE 4: pending + blocked → Show Unblock */}
+                {item.verification_status === 'pending' && item.is_blocked ? (
+                  <AdminButton
+                    title="Unblock"
+                    type="success"
+                    onPress={() => handleUnblock(item.user_id)}
+                    style={styles.actionButton}
+                  />
+                ) : null}
 
-              {/* CASE 5: rejected + not blocked → Show NOTHING */}
-              {/* No buttons for this case */}
+                {/* CASE 5: approved + not blocked → Show Block */}
+                {item.verification_status === 'approved' && !item.is_blocked ? (
+                  <AdminButton
+                    title="Block"
+                    type="danger"
+                    onPress={() => handleBlock(item.user_id)}
+                    style={styles.actionButton}
+                  />
+                ) : null}
 
-              {/* CASE 6: rejected + blocked → Show Unblock (optional) */}
-              {item.verification_status === 'rejected' && item.is_blocked ? (
-                <AdminButton
-                  title="Unblock"
-                  type="success"
-                  onPress={() => handleUnblock(item.user_id)}
-                  style={styles.actionButton}
-                />
-              ) : null}
+                {/* CASE 6: approved + blocked → Show Unblock */}
+                {item.verification_status === 'approved' && item.is_blocked ? (
+                  <AdminButton
+                    title="Unblock"
+                    type="success"
+                    onPress={() => handleUnblock(item.user_id)}
+                    style={styles.actionButton}
+                  />
+                ) : null}
+
+                {/* CASE 7: rejected + not blocked → Show NOTHING */}
+                {/* No buttons for this case */}
+
+                {/* CASE 8: rejected + blocked → Show Unblock (optional) */}
+                {item.verification_status === 'rejected' && item.is_blocked ? (
+                  <AdminButton
+                    title="Unblock"
+                    type="success"
+                    onPress={() => handleUnblock(item.user_id)}
+                    style={styles.actionButton}
+                  />
+                ) : null}
+              </View>
             </View>
           </View>
         </View>
@@ -330,7 +360,7 @@ const BuildersScreen = () => {
       <FlatList
         data={filteredUsers}
         renderItem={renderItem}
-        keyExtractor={item => item.builder_id.toString()}
+        keyExtractor={item => item.user_id.toString()}
         contentContainerStyle={styles.list}
       />
     </View>
@@ -468,13 +498,17 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontWeight: '600',
   },
+  placeholderText: {
+    fontStyle: 'italic',
+    opacity: 0.7,
+  },
   statusContainer: {
     flexDirection: 'row',
     gap: 8,
   },
   actions: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
+    justifyContent: 'space-between',
     borderTopWidth: 1,
     borderTopColor: colors.surface,
     paddingTop: 12,
